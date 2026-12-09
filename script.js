@@ -78,7 +78,7 @@ class RippleSim {
                 const dx = (cur[i - 1] - cur[i + 1]) * slopeScale;
                 const dz = (cur[i - s] - cur[i + s]) * slopeScale;
                 const invLen = 1.0 / Math.hypot(dx, 1.0, dz);
-                norm[pIdx]     = dx * invLen;
+                norm[pIdx] = dx * invLen;
                 norm[pIdx + 1] = invLen;
                 norm[pIdx + 2] = dz * invLen;
             }
@@ -242,7 +242,7 @@ function initParticles() {
     const spread = WATER_SIZE * 0.38;
 
     for (let i = 0; i < count; i++) {
-        pos[i * 3]     = (Math.random() - 0.5) * spread * 2;
+        pos[i * 3] = (Math.random() - 0.5) * spread * 2;
         pos[i * 3 + 1] = 0.08;
         pos[i * 3 + 2] = (Math.random() - 0.5) * spread * 2;
         sizes[i] = 2.0 + Math.random() * 4.0;
@@ -295,11 +295,11 @@ function getInteractionScale() {
 
     if (w <= 600) {
         // Phones
-        return { rad: 0.38, str: 0.32, tapMul: 0.48 };
+        return { rad: 0.58, str: 0.42, tapMul: 0.48 };
     }
     if (w <= 1024 || isCoarse) {
         // ~8" tablets, small displays, and coarse-pointer touch screens
-        return { rad: 0.44, str: 0.38, tapMul: 0.55 };
+        return { rad: 0.64, str: 0.78, tapMul: 0.55 };
     }
     // Desktop / PC (unchanged)
     return { rad: 1.0, str: 1.0, tapMul: 1.3 };
@@ -363,7 +363,7 @@ function bindEvents() {
 
         // Update CSS cursor glow instantly independent of frame rate
         cursorEl.style.left = clientX + 'px';
-        cursorEl.style.top  = clientY + 'px';
+        cursorEl.style.top = clientY + 'px';
 
         if (!mouse.active) {
             mouse.active = true;
