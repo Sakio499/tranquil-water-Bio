@@ -8,7 +8,8 @@
     box-sizing: border-box;
 }
 
-html, body {
+html,
+body {
     width: 100%;
     height: 100%;
     overflow: hidden;
@@ -34,12 +35,10 @@ canvas {
     width: 30px;
     height: 30px;
     border-radius: 50%;
-    background: radial-gradient(
-        circle,
-        rgba(130, 200, 255, 0.45) 0%,
-        rgba(100, 180, 255, 0.12) 40%,
-        transparent 70%
-    );
+    background: radial-gradient(circle,
+            rgba(130, 200, 255, 0.45) 0%,
+            rgba(100, 180, 255, 0.12) 40%,
+            transparent 70%);
     pointer-events: none;
     z-index: 100;
     transform: translate(-50%, -50%);
@@ -163,23 +162,51 @@ canvas {
 }
 
 @keyframes slideInRight {
-    from { transform: translateX(100%); opacity: 0; }
-    to   { transform: translateX(0); opacity: 1; }
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
 }
 
 @keyframes slideInLeft {
-    from { transform: translateX(-100%); opacity: 0; }
-    to   { transform: translateX(0); opacity: 1; }
+    from {
+        transform: translateX(-100%);
+        opacity: 0;
+    }
+
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
 }
 
 @keyframes slideOutLeft {
-    from { transform: translateX(0); opacity: 1; }
-    to   { transform: translateX(-100%); opacity: 0; }
+    from {
+        transform: translateX(0);
+        opacity: 1;
+    }
+
+    to {
+        transform: translateX(-100%);
+        opacity: 0;
+    }
 }
 
 @keyframes slideOutRight {
-    from { transform: translateX(0); opacity: 1; }
-    to   { transform: translateX(100%); opacity: 0; }
+    from {
+        transform: translateX(0);
+        opacity: 1;
+    }
+
+    to {
+        transform: translateX(100%);
+        opacity: 0;
+    }
 }
 
 /* ---- Page Inner ---- */
@@ -263,7 +290,7 @@ canvas {
     display: flex;
     flex-direction: column;
     gap: 1.4rem;
-    box-shadow: 
+    box-shadow:
         0 0 40px rgba(50, 120, 200, 0.06),
         inset 0 1px 0 rgba(130, 200, 255, 0.06);
 }
@@ -450,7 +477,7 @@ canvas {
     border: 1px solid rgba(100, 170, 240, 0.1);
     border-radius: 22px;
     padding: 2.5rem 3rem;
-    box-shadow: 
+    box-shadow:
         0 0 40px rgba(50, 120, 200, 0.06),
         inset 0 1px 0 rgba(130, 200, 255, 0.06);
     max-width: 640px;
@@ -564,11 +591,9 @@ body::after {
     left: 0;
     width: 100%;
     height: 100%;
-    background: radial-gradient(
-        ellipse at center,
-        transparent 50%,
-        rgba(3, 8, 16, 0.6) 100%
-    );
+    background: radial-gradient(ellipse at center,
+            transparent 50%,
+            rgba(3, 8, 16, 0.6) 100%);
     pointer-events: none;
     z-index: 10;
 }
@@ -590,6 +615,7 @@ body::after {
 
     .nav-logo {
         font-size: 1.15rem;
+        text-align: center;
     }
 
     .nav-links {
