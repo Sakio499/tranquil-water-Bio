@@ -126,6 +126,9 @@ canvas {
     left: 0;
     width: 100%;
     height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
     z-index: 50;
     pointer-events: none;
     opacity: 0;
@@ -180,11 +183,11 @@ canvas {
 /* ---- Page Inner ---- */
 .page-inner {
     width: 100%;
-    height: 100%;
+    min-height: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding-top: 6rem;
+    padding: 6rem 1.5rem 3rem;
 }
 
 .page-inner.center-content {
@@ -493,6 +496,8 @@ canvas {
     font-weight: 300;
     color: rgba(170, 210, 250, 0.6);
     line-height: 1.5;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .contact-divider-v {
@@ -564,4 +569,107 @@ body::after {
     );
     pointer-events: none;
     z-index: 10;
+}
+
+/* ============================================
+   Responsive / Mobile Styles
+   ============================================ */
+@media (max-width: 768px) {
+    #navbar {
+        flex-direction: column;
+        gap: 0.7rem;
+        padding: 0.9rem 1rem;
+    }
+
+    .nav-logo {
+        font-size: 1.15rem;
+    }
+
+    .nav-links {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.7rem 1.1rem;
+    }
+
+    .nav-links a {
+        font-size: 0.82rem;
+        letter-spacing: 0.08em;
+    }
+
+    .page-inner,
+    .page-inner.center-content {
+        padding: 7.2rem 1rem 3rem;
+    }
+
+    .page-inner h1,
+    .page-title {
+        letter-spacing: 0.18em;
+        text-align: center;
+    }
+
+    .title-divider {
+        margin-bottom: 1.8rem;
+    }
+
+    .about-card {
+        padding: 2.5rem 1.5rem 2rem;
+        gap: 1.1rem;
+    }
+
+    .about-greeting {
+        font-size: 1.12rem;
+    }
+
+    .about-body {
+        font-size: 0.95rem;
+    }
+
+    .gallery-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1rem;
+    }
+
+    .timeline {
+        padding-left: 2rem;
+        gap: 1.4rem;
+    }
+
+    .timeline-dot {
+        left: -2rem;
+    }
+
+    .timeline-card {
+        padding: 1.1rem 1.2rem;
+    }
+
+    .contact-wrapper {
+        flex-direction: column;
+        padding: 1.8rem 1.4rem;
+    }
+
+    .contact-divider-v {
+        width: 100%;
+        height: 1px;
+        margin: 1.5rem 0;
+        background: linear-gradient(90deg, transparent, rgba(100, 180, 255, 0.2), transparent);
+    }
+}
+
+@media (max-width: 400px) {
+    .nav-links {
+        gap: 0.55rem 0.85rem;
+    }
+
+    .nav-links a {
+        font-size: 0.76rem;
+    }
+
+    .page-inner,
+    .page-inner.center-content {
+        padding-top: 7.5rem;
+    }
+
+    .contact-wrapper {
+        padding: 1.4rem 1.1rem;
+    }
 }

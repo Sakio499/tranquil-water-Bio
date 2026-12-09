@@ -380,11 +380,18 @@ function bindEvents() {
     });
     window.addEventListener('mouseleave', () => { mouse.active = false; cursorEl.classList.remove('visible'); });
 
+    window.addEventListener('touchstart', e => {
+        if (e.touches.length > 0) {
+            const t = e.touches[0];
+            onMove((t.clientX / window.innerWidth) * 2 - 1, -(t.clientY / window.innerHeight) * 2 + 1, t.clientX, t.clientY);
+        }
+    }, { passive: true });
     window.addEventListener('touchmove', e => {
-        e.preventDefault();
-        const t = e.touches[0];
-        onMove((t.clientX / window.innerWidth) * 2 - 1, -(t.clientY / window.innerHeight) * 2 + 1, t.clientX, t.clientY);
-    }, { passive: false });
+        if (e.touches.length > 0) {
+            const t = e.touches[0];
+            onMove((t.clientX / window.innerWidth) * 2 - 1, -(t.clientY / window.innerHeight) * 2 + 1, t.clientX, t.clientY);
+        }
+    }, { passive: true });
     window.addEventListener('touchend', () => { mouse.active = false; cursorEl.classList.remove('visible'); });
 
     window.addEventListener('resize', () => {
