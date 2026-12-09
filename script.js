@@ -290,10 +290,19 @@ function initParticles() {
 // Cursor & Interaction
 // ============================================
 function getInteractionScale() {
-    const isMobile = window.innerWidth <= 768;
-    return isMobile
-        ? { rad: 0.55, str: 0.48, tapMul: 0.7 }
-        : { rad: 1.0,  str: 1.0,  tapMul: 1.3 };
+    const w = window.innerWidth;
+    const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+
+    if (w <= 600) {
+        // Phones
+        return { rad: 0.38, str: 0.32, tapMul: 0.48 };
+    }
+    if (w <= 1024 || isCoarse) {
+        // ~8" tablets, small displays, and coarse-pointer touch screens
+        return { rad: 0.44, str: 0.38, tapMul: 0.55 };
+    }
+    // Desktop / PC (unchanged)
+    return { rad: 1.0, str: 1.0, tapMul: 1.3 };
 }
 
 function dropAtNDC(nx, ny, radius, strength) {
