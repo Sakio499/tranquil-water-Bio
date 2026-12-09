@@ -577,6 +577,11 @@ body::after {
    Responsive / Mobile Styles
    ============================================ */
 @media (max-width: 768px) {
+    #cursor-glow {
+        width: 20px;
+        height: 20px;
+    }
+
     #navbar {
         flex-direction: column;
         gap: 0.7rem;

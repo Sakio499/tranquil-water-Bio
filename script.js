@@ -289,6 +289,13 @@ function initParticles() {
 // ============================================
 // Cursor & Interaction
 // ============================================
+function getInteractionScale() {
+    const isMobile = window.innerWidth <= 768;
+    return isMobile
+        ? { rad: 0.55, str: 0.48, tapMul: 0.7 }
+        : { rad: 1.0,  str: 1.0,  tapMul: 1.3 };
+}
+
 function dropAtNDC(nx, ny, radius, strength) {
     raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
     const hit = new THREE.Vector3();
@@ -304,6 +311,7 @@ function dropAtNDC(nx, ny, radius, strength) {
 function updateCursor(dt) {
     if (!mouse.active) return;
 
+    const { rad, str: strScale } = getInteractionScale();
     const mx = mouse.x;
     const my = mouse.y;
     const dx = mx - psm.x;
@@ -313,17 +321,17 @@ function updateCursor(dt) {
     // If there is meaningful movement, fill in the gaps for continuous interaction
     if (dist > 0.005) {
         const steps = Math.max(1, Math.floor(dist * 60)); // density of drops
-        const str = Math.min(dist * 2.5 + 0.008, DROP_STR);
+        const str = Math.min(dist * 2.5 + 0.008, DROP_STR) * strScale;
         for (let i = 1; i <= steps; i++) {
             const ix = psm.x + dx * (i / steps);
             const iy = psm.y + dy * (i / steps);
-            dropAtNDC(ix, iy, DROP_RAD, str);
+            dropAtNDC(ix, iy, DROP_RAD * rad, str);
         }
     } else {
         // Stationary or very slow movement
         const now = performance.now();
         if (now - lastDropTime > DROP_INTERVAL) {
-            dropAtNDC(mx, my, DROP_RAD, 0.01);
+            dropAtNDC(mx, my, DROP_RAD * rad, 0.01 * strScale);
             lastDropTime = now;
         }
     }
@@ -362,7 +370,8 @@ function bindEvents() {
     });
     window.addEventListener('mousedown', e => {
         const { nx, ny } = toNDC(e.clientX, e.clientY);
-        dropAtNDC(nx, ny, DROP_RAD * 1.3, DROP_STR);
+        const { str, tapMul } = getInteractionScale();
+        dropAtNDC(nx, ny, DROP_RAD * tapMul, DROP_STR * str);
     });
     window.addEventListener('mouseleave', () => { mouse.active = false; cursorEl.classList.remove('visible'); });
 
@@ -370,8 +379,9 @@ function bindEvents() {
         if (e.touches.length > 0) {
             const t = e.touches[0];
             const { nx, ny } = toNDC(t.clientX, t.clientY);
+            const { str, tapMul } = getInteractionScale();
             onMove(nx, ny, t.clientX, t.clientY);
-            dropAtNDC(nx, ny, DROP_RAD * 1.3, DROP_STR);
+            dropAtNDC(nx, ny, DROP_RAD * tapMul, DROP_STR * str);
         }
     }, { passive: true });
     window.addEventListener('touchmove', e => {
