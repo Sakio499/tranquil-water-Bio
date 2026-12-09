@@ -7,15 +7,14 @@ import * as THREE from 'three';
 // ============================================
 // Configuration
 // ============================================
-const SIM_RES = 256; // heightmap resolution (CPU simulation)
 const WATER_SIZE = 35;
 const WATER_SEG = 200;
+const SIM_RES = WATER_SEG + 1; // 1:1 with PlaneGeometry vertices (no float texture needed)
 const HEIGHT_SCALE = 1.0;
 const DAMPING = 0.993;
 const SPEED = 0.34;
-const DROP_RAD = 2.5; // in texels — tiny ripples
+const DROP_RAD = 2.5; // in grid cells — tiny ripples
 const DROP_STR = 0.06;
-const CURSOR_LERP = 0.055;
 const DROP_INTERVAL = 8; // ms — very frequent for smooth trail
 
 // ============================================
@@ -26,18 +25,12 @@ class RippleSim {
         this.size = size;
         this.curr = new Float32Array(size * size);
         this.prev = new Float32Array(size * size);
-        // DataTexture for GPU upload
-        this.texData = new Float32Array(size * size * 4);
-        this.texture = new THREE.DataTexture(this.texData, size, size, THREE.RGBAFormat, THREE.FloatType);
-        this.texture.minFilter = THREE.LinearFilter;
-        this.texture.magFilter = THREE.LinearFilter;
-        this.texture.needsUpdate = true;
     }
 
     addDrop(cx, cy, radius, strength) {
         const s = this.size;
-        const ix = Math.floor(cx * s);
-        const iy = Math.floor(cy * s);
+        const ix = Math.floor(cx * (s - 1));
+        const iy = Math.floor(cy * (s - 1));
         const r = Math.ceil(radius);
         for (let y = -r; y <= r; y++) {
             for (let x = -r; x <= r; x++) {
@@ -67,18 +60,32 @@ class RippleSim {
         // Swap: prev becomes the new result, curr becomes old
         this.prev = this.curr;
         this.curr = next;
+    }
 
-        // Upload to texture
-        const td = this.texData;
+    applyToGeometry(posAttr, normAttr, heightScale) {
+        const s = this.size;
         const cur = this.curr;
-        for (let i = 0, j = 0; i < s * s; i++, j += 4) {
-            td[j] = cur[i];
-            td[j + 1] = 0;
-            td[j + 2] = 0;
-            td[j + 3] = 1;
+        const pos = posAttr.array;
+        const norm = normAttr.array;
+        const slopeScale = heightScale * 8.0;
+
+        for (let y = 1; y < s - 1; y++) {
+            for (let x = 1; x < s - 1; x++) {
+                const i = y * s + x;
+                const pIdx = i * 3;
+                pos[pIdx + 1] = cur[i] * heightScale;
+
+                const dx = (cur[i - 1] - cur[i + 1]) * slopeScale;
+                const dz = (cur[i - s] - cur[i + s]) * slopeScale;
+                const invLen = 1.0 / Math.hypot(dx, 1.0, dz);
+                norm[pIdx]     = dx * invLen;
+                norm[pIdx + 1] = invLen;
+                norm[pIdx + 2] = dz * invLen;
+            }
         }
-        this.texture.image.data = this.texData;
-        this.texture.needsUpdate = true;
+
+        posAttr.needsUpdate = true;
+        normAttr.needsUpdate = true;
     }
 }
 
@@ -87,36 +94,17 @@ class RippleSim {
 // ============================================
 
 const WATER_VERT = `
-uniform sampler2D tHeight;
-uniform float uHScale, uTime;
 varying vec2 vUv;
 varying vec3 vN, vWP;
 varying float vH;
 
 void main(){
     vUv = uv;
-    float h = texture2D(tHeight, uv).r;
-    vH = h;
+    vH = position.y;
+    vN = normalize(mat3(modelMatrix) * normal);
+    vWP = (modelMatrix * vec4(position, 1.0)).xyz;
 
-    vec3 pos = position;
-    pos.y += h * uHScale;
-
-    // Normals from heightmap finite differences
-    float ts = 1.0 / 256.0;
-    float hL = texture2D(tHeight, uv + vec2(-ts, 0.0)).r;
-    float hR = texture2D(tHeight, uv + vec2( ts, 0.0)).r;
-    float hU = texture2D(tHeight, uv + vec2(0.0,  ts)).r;
-    float hD = texture2D(tHeight, uv + vec2(0.0, -ts)).r;
-
-    vec3 cn = normalize(vec3(
-        (hL - hR) * uHScale * 8.0,
-        1.0,
-        (hD - hU) * uHScale * 8.0
-    ));
-    vN = normalize(normalMatrix * cn);
-    vWP = (modelMatrix * vec4(pos, 1.0)).xyz;
-
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
 const WATER_FRAG = `
@@ -232,8 +220,6 @@ function initWater() {
         vertexShader: WATER_VERT,
         fragmentShader: WATER_FRAG,
         uniforms: {
-            tHeight: { value: sim.texture },
-            uHScale: { value: HEIGHT_SCALE },
             uTime: { value: 0 },
             uCamPos: { value: camera.position.clone() },
             uLightDir: { value: new THREE.Vector3(0.4, 0.8, 0.3).normalize() }
@@ -303,15 +289,23 @@ function initParticles() {
 // ============================================
 // Cursor & Interaction
 // ============================================
+function dropAtNDC(nx, ny, radius, strength) {
+    raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
+    const hit = new THREE.Vector3();
+    if (raycaster.ray.intersectPlane(waterPlane, hit)) {
+        const uvx = (hit.x + WATER_SIZE / 2) / WATER_SIZE;
+        const uvy = (hit.z + WATER_SIZE / 2) / WATER_SIZE;
+        if (uvx > 0.01 && uvx < 0.99 && uvy > 0.01 && uvy < 0.99) {
+            sim.addDrop(uvx, uvy, radius, strength);
+        }
+    }
+}
+
 function updateCursor(dt) {
     if (!mouse.active) return;
-    
-    // Instead of dropping once per frame, we rely on the interpolated points
-    // which are now populated during mouse movement or by evaluating distances.
+
     const mx = mouse.x;
     const my = mouse.y;
-
-    // Use continuous interpolation over the distance moved in this frame
     const dx = mx - psm.x;
     const dy = my - psm.y;
     const dist = Math.hypot(dx, dy);
@@ -319,35 +313,17 @@ function updateCursor(dt) {
     // If there is meaningful movement, fill in the gaps for continuous interaction
     if (dist > 0.005) {
         const steps = Math.max(1, Math.floor(dist * 60)); // density of drops
+        const str = Math.min(dist * 2.5 + 0.008, DROP_STR);
         for (let i = 1; i <= steps; i++) {
             const ix = psm.x + dx * (i / steps);
             const iy = psm.y + dy * (i / steps);
-            
-            raycaster.setFromCamera(new THREE.Vector2(ix, iy), camera);
-            const hit = new THREE.Vector3();
-            if (raycaster.ray.intersectPlane(waterPlane, hit)) {
-                const uvx = (hit.x + WATER_SIZE / 2) / WATER_SIZE;
-                const uvy = 1.0 - (hit.z + WATER_SIZE / 2) / WATER_SIZE;
-                
-                if (uvx > 0.01 && uvx < 0.99 && uvy > 0.01 && uvy < 0.99) {
-                    const str = Math.min(dist * 2.5 + 0.008, DROP_STR);
-                    sim.addDrop(uvx, uvy, DROP_RAD, str);
-                }
-            }
+            dropAtNDC(ix, iy, DROP_RAD, str);
         }
     } else {
         // Stationary or very slow movement
         const now = performance.now();
         if (now - lastDropTime > DROP_INTERVAL) {
-            raycaster.setFromCamera(new THREE.Vector2(mx, my), camera);
-            const hit = new THREE.Vector3();
-            if (raycaster.ray.intersectPlane(waterPlane, hit)) {
-                const uvx = (hit.x + WATER_SIZE / 2) / WATER_SIZE;
-                const uvy = 1.0 - (hit.z + WATER_SIZE / 2) / WATER_SIZE;
-                if (uvx > 0.01 && uvx < 0.99 && uvy > 0.01 && uvy < 0.99) {
-                    sim.addDrop(uvx, uvy, DROP_RAD, 0.01);
-                }
-            }
+            dropAtNDC(mx, my, DROP_RAD, 0.01);
             lastDropTime = now;
         }
     }
@@ -360,39 +336,53 @@ function updateCursor(dt) {
 // Events
 // ============================================
 function bindEvents() {
+    const toNDC = (clientX, clientY) => ({
+        nx: (clientX / window.innerWidth) * 2 - 1,
+        ny: -(clientY / window.innerHeight) * 2 + 1
+    });
+
     const onMove = (nx, ny, clientX, clientY) => {
         mouse.x = nx; mouse.y = ny;
-        
+
         // Update CSS cursor glow instantly independent of frame rate
         cursorEl.style.left = clientX + 'px';
         cursorEl.style.top  = clientY + 'px';
 
-        if (!mouse.active) { 
-            mouse.active = true; 
-            psm.x = nx; 
-            psm.y = ny; 
-            cursorEl.classList.add('visible'); 
+        if (!mouse.active) {
+            mouse.active = true;
+            psm.x = nx;
+            psm.y = ny;
+            cursorEl.classList.add('visible');
         }
     };
 
     window.addEventListener('mousemove', e => {
-        onMove((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1, e.clientX, e.clientY);
+        const { nx, ny } = toNDC(e.clientX, e.clientY);
+        onMove(nx, ny, e.clientX, e.clientY);
+    });
+    window.addEventListener('mousedown', e => {
+        const { nx, ny } = toNDC(e.clientX, e.clientY);
+        dropAtNDC(nx, ny, DROP_RAD * 1.3, DROP_STR);
     });
     window.addEventListener('mouseleave', () => { mouse.active = false; cursorEl.classList.remove('visible'); });
 
     window.addEventListener('touchstart', e => {
         if (e.touches.length > 0) {
             const t = e.touches[0];
-            onMove((t.clientX / window.innerWidth) * 2 - 1, -(t.clientY / window.innerHeight) * 2 + 1, t.clientX, t.clientY);
+            const { nx, ny } = toNDC(t.clientX, t.clientY);
+            onMove(nx, ny, t.clientX, t.clientY);
+            dropAtNDC(nx, ny, DROP_RAD * 1.3, DROP_STR);
         }
     }, { passive: true });
     window.addEventListener('touchmove', e => {
         if (e.touches.length > 0) {
             const t = e.touches[0];
-            onMove((t.clientX / window.innerWidth) * 2 - 1, -(t.clientY / window.innerHeight) * 2 + 1, t.clientX, t.clientY);
+            const { nx, ny } = toNDC(t.clientX, t.clientY);
+            onMove(nx, ny, t.clientX, t.clientY);
         }
     }, { passive: true });
     window.addEventListener('touchend', () => { mouse.active = false; cursorEl.classList.remove('visible'); });
+    window.addEventListener('touchcancel', () => { mouse.active = false; cursorEl.classList.remove('visible'); });
 
     window.addEventListener('resize', () => {
         camera.aspect = window.innerWidth / window.innerHeight;
@@ -416,11 +406,15 @@ function animate() {
 
     updateCursor(dt);
 
-    // Step simulation (CPU)
+    // Step simulation (CPU) and update mesh vertices directly
     sim.step();
+    sim.applyToGeometry(
+        waterMesh.geometry.attributes.position,
+        waterMesh.geometry.attributes.normal,
+        HEIGHT_SCALE
+    );
 
     // Update water uniforms
-    waterMaterial.uniforms.tHeight.value = sim.texture;
     waterMaterial.uniforms.uTime.value = t;
     waterMaterial.uniforms.uCamPos.value.copy(camera.position);
 
